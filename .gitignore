@@ -1,0 +1,36 @@
+# Python environment files
+.venv/
+venv/
+ENV/
+env/
+*.pyc
+__pycache__/
+*.pyo
+*.pyd
+.Python
+
+# Django specific configurations
+db.sqlite3
+db.sqlite3-journal
+local_settings.py
+.env
+secrets.json
+
+# Integrated Development Environment (IDE)
+.idea/
+.vscode/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.swp
+
+# OS generated files
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+.DS_Store
+
+# Docker logs & temporary items
+*.log
+docker-compose.override.yml
