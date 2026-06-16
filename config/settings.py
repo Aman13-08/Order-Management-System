@@ -10,6 +10,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.0/ref/settings/
 """
 
+from datetime import timedelta
 from pathlib import Path
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -27,7 +28,8 @@ DEBUG = True
 
 ALLOWED_HOSTS = []
 
-AUTH_USER_MODEL = 'users.User' # Django ko bataya ki hamara custom user model use kare
+# Django ko bataya ki hamara custom user model use kare
+AUTH_USER_MODEL = 'users.User'
 
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
@@ -36,12 +38,11 @@ REST_FRAMEWORK = {
 }
 
 # SimpleJWT configuration for production safety
-from datetime import timedelta
 SIMPLE_JWT = {
     'ACCESS_TOKEN_LIFETIME': timedelta(minutes=60),
     'REFRESH_TOKEN_LIFETIME': timedelta(days=7),
     'ROTATE_REFRESH_TOKENS': True,
-    'BLACKLIST_AFTER_ROTATION': True, # Hard requirement met
+    'BLACKLIST_AFTER_ROTATION': True,  # Hard requirement met
     'AUTH_HEADER_TYPES': ('Bearer',),
 }
 
@@ -55,8 +56,12 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'rest_framework',
-    'rest_framework_simplejwt.token_blacklist', # For blacklisting refresh tokens
-    'apps.users', # Our custom users app
+    'rest_framework_simplejwt.token_blacklist',  # For blacklisting refresh tokens
+    'apps.users',  # Our custom users app
+    'apps.orders',  # Core requirement
+    'apps.inventory',  # Core requirement
+    'apps.allocation',  # Core requirement
+    "corsheaders",
 ]
 
 MIDDLEWARE = [
@@ -67,9 +72,14 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    "corsheaders.middleware.CorsMiddleware",  # Isko SABSE UPAR (CommonMiddleware se pehle) hona chahiye
+    "django.middleware.common.CommonMiddleware",
 ]
 
 ROOT_URLCONF = 'config.urls'
+
+CORS_ALLOW_ALL_ORIGINS = True
+
 
 TEMPLATES = [
     {

@@ -7,7 +7,7 @@ class CustomUserManager(BaseUserManager):
             raise ValueError("Bhai, user ka Email hona compulsory hai!")
         email = self.normalize_email(email)
         user = self.model(email=email, **extra_fields)
-        user.set_password(password) # 🔒 PBKDF2 Hashing under the hood, no plaintext!
+        user.set_password(password) #  PBKDF2 Hashing under the hood, no plaintext!
         user.save(using=self._db)
         return user
 

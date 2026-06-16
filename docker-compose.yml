@@ -1,0 +1,26 @@
+version: '3.8'
+
+services:
+  backend:
+    build: .
+    container_name: om_backend
+    volumes:
+      - .:/app
+    # Local debugging or direct hit bypass ke liye port khula hai, actual routing Nginx container sambhalega
+    ports:
+      - "8000:8000"
+    environment:
+      - DEBUG=False
+    restart: always
+
+  frontend:
+    image: nginx:alpine
+    container_name: om_frontend
+    volumes:
+      - ./frontend.html:/usr/share/nginx/html/frontend.html:ro
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    restart: always

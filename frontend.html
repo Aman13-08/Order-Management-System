@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>FCFS Order Management System</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+</head>
+
+<body class="bg-gray-100 font-sans pb-12">
+
+    <nav class="bg-blue-600 text-white p-4 shadow-md flex justify-between items-center mb-8">
+        <h1 class="text-xl font-bold">
+            📦 FCFS Inventory & Order Engine
+        </h1>
+        <div id="auth-status" class="space-x-4">
+            <span id="user-display" class="font-semibold text-yellow-200">
+                Not Logged In
+            </span>
+            <button onclick="logout()" id="btn-logout" class="bg-red-500 hover:bg-red-600 px-3 py-1 rounded text-sm hidden">
+                Logout
+            </button>
+        </div>
+    </nav>
+
+    <div class="container mx-auto px-4 max-w-6xl">
+
+        <div id="auth-panel" class="bg-white p-6 rounded-lg shadow-md max-w-md mx-auto mb-8">
+            <h2 class="text-lg font-bold mb-4 border-b pb-2">
+                🔐 Login / Authentication
+            </h2>
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">Email</label>
+                    <input type="email" id="auth-email" class="w-full border p-2 rounded mt-1" value="operator@example.com" />
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">Password</label>
+                    <input type="password" id="auth-password" class="w-full border p-2 rounded mt-1" value="password123" />
+                </div>
+                <button onclick="login(event)" class="w-full bg-blue-600 hover:bg-blue-700 text-white p-2 rounded font-semibold transition">
+                    Sign In
+                </button>
+            </div>
+        </div>
+
+        <div id="dashboard-panel" class="hidden space-y-8">
+
+            <div id="warehouse-section" class="bg-white p-6 rounded-lg shadow-md border-t-4 border-purple-600">
+                <div class="flex justify-between items-center mb-4 border-b pb-2">
+                    <h2 class="text-xl font-bold text-purple-700">
+                        ⚙️ Warehouse Operator Command Center
+                    </h2>
+                    <button onclick="runAllocation()" class="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-lg font-bold shadow">
+                        🚀 Run FCFS Allocation Engine
+                    </button>
+                </div>
+                <h3 class="font-semibold text-gray-700 mb-2">Live Inventory (SKU Master)</h3>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse border border-gray-200">
+                        <thead>
+                            <tr class="bg-gray-100">
+                                <th class="p-2 border">Code</th>
+                                <th class="p-2 border">Name</th>
+                                <th class="p-2 border bg-green-50">Available Qty</th>
+                                <th class="p-2 border bg-orange-50">Reserved Qty</th>
+                            </tr>
+                        </thead>
+                        <tbody id="sku-table-body"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="bg-white p-6 rounded-lg shadow-md border-t-4 border-green-600">
+                <h2 class="text-xl font-bold text-green-700 mb-4 border-b pb-2">
+                    🛒 Customer Portal (Place Order)
+                </h2>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">Select SKU</label>
+                        <select id="order-sku" class="w-full border p-2 rounded mt-1"></select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">Quantity</label>
+                        <input type="number" id="order-qty" class="w-full border p-2 rounded mt-1" value="1" min="1" />
+                    </div>
+                    <button onclick="createOrder()" class="bg-green-600 hover:bg-green-700 text-white p-2 rounded font-semibold transition">
+                        Submit Order
+                    </button>
+                </div>
+            </div>
+
+            <div id="orders-section" class="bg-white p-6 rounded-lg shadow-md">
+                <h2 class="text-xl font-bold text-gray-800 mb-4 border-b pb-2">
+                    📋 All System Orders
+                </h2>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse border border-gray-200">
+                        <thead>
+                            <tr class="bg-gray-100">
+                                <th class="p-2 border">Order ID</th>
+                                <th class="p-2 border">Order Date</th>
+                                <th class="p-2 border">Items</th>
+                                <th class="p-2 border">Status</th>
+                                <th class="p-2 border">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="orders-table-body"></tbody>
+                    </table>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        // =========================================
+        // CONFIG (DRF Routing Setup)
+        // =========================================
+        const BASE_URL =  'http://127.0.0.1:8000/api';
+        let accessToken = localStorage.getItem('accessToken') || '';
+        let currentUserRole = '';
+
+        // Authorization Headers Utility
+        function getHeaders() {
+            return {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${accessToken}`
+            };
+        }
+
+        // =========================================
+        // AUTO INITIALIZATION
+        // =========================================
+        window.onload = async () => {
+            if (accessToken) {
+                showDashboard();
+                await fetchProfile();
+                await loadDashboardData();
+            }
+        };
+
+        // UI View State Toggles
+        function showDashboard() {
+            document.getElementById('auth-panel').classList.add('hidden');
+            document.getElementById('dashboard-panel').classList.remove('hidden');
+            document.getElementById('btn-logout').classList.remove('hidden');
+        }
+
+        function showLogin() {
+            document.getElementById('auth-panel').classList.remove('hidden');
+            document.getElementById('dashboard-panel').classList.add('hidden');
+            document.getElementById('btn-logout').classList.add('hidden');
+            document.getElementById('user-display').innerText = 'Not Logged In';
+        }
+
+        // =========================================
+        // AUTHENTICATION LOGIC
+        // =========================================
+        async function login(event) {
+            if (event) event.preventDefault();
+            const email = document.getElementById('auth-email').value;
+            const password = document.getElementById('auth-password').value;
+
+            try {
+                const response = await fetch(`${BASE_URL}/auth/login/`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, password })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    accessToken = data.access;
+                    localStorage.setItem('accessToken', data.access);
+                    showDashboard();
+                    await fetchProfile();
+                    await loadDashboardData();
+                } else {
+                    alert('Login Failed: ' + (data.detail || 'Invalid credentials'));
+                }
+            } catch (error) {
+                console.error(error);
+                alert('Server Communication Error');
+            }
+        }
+
+        async function fetchProfile() {
+            try {
+                const res = await fetch(`${BASE_URL}/me/`, { headers: getHeaders() });
+                if (res.status === 401) { logout(); return; }
+
+                const data = await res.json();
+                if (res.ok) {
+                    currentUserRole = data.role;
+                    document.getElementById('user-display').innerText = `${data.email} (${data.role})`;
+
+                    const warehouseSection = document.getElementById('warehouse-section');
+                    if (data.role === 'CUSTOMER') {
+                        warehouseSection.classList.add('hidden');
+                    } else {
+                        warehouseSection.classList.remove('hidden');
+                    }
+                }
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        // Dashboard Dispatcher
+        async function loadDashboardData() {
+            await fetchSKUs();
+            await fetchOrders();
+        }
+
+        // =========================================
+        // DATA METRICS FETCHING (REST Framework Synced)
+        // =========================================
+        async function fetchSKUs() {
+            try {
+                const res = await fetch(`${BASE_URL}/skus/`, { headers: getHeaders() });
+                if (res.status === 401) { logout(); return; }
+
+                const skus = await res.json();
+                const tableBody = document.getElementById('sku-table-body');
+                const selectDropdown = document.getElementById('order-sku');
+
+                tableBody.innerHTML = '';
+                selectDropdown.innerHTML = '';
+
+                skus.forEach((sku) => {
+                    tableBody.innerHTML += `
+                        <tr class="hover:bg-gray-50 transition">
+                            <td class="p-2 border font-mono text-sm">${sku.code}</td>
+                            <td class="p-2 border text-sm">${sku.name}</td>
+                            <td class="p-2 border bg-green-50 font-bold text-center">${sku.available_quantity}</td>
+                            <td class="p-2 border bg-orange-50 font-bold text-center">${sku.reserved_quantity}</td>
+                        </tr>
+                    `;
+
+                    selectDropdown.innerHTML += `
+                        <option value="${sku.id}">${sku.code} (${sku.name})</option>
+                    `;
+                });
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        async function fetchOrders() {
+            try {
+                const res = await fetch(`${BASE_URL}/orders/`, { headers: getHeaders() });
+                if (res.status === 401) { logout(); return; }
+
+                const orders = await res.json();
+                const tableBody = document.getElementById('orders-table-body');
+                tableBody.innerHTML = '';
+
+                orders.forEach((order) => {
+                    // CRITICAL BACKEND MAPPING: Fetching sku_code from DRF Serializer properties safely
+                    let linesText = order.lines && order.lines.length > 0
+                        ? order.lines.map(l => `${l.sku_code || 'SKU:' + l.sku} (Qty: ${l.quantity})`).join(', ')
+                        : 'No Items';
+
+                    let statusColor = 'bg-gray-200 text-gray-800';
+                    if (order.status === 'ALLOCATED') statusColor = 'bg-blue-100 text-blue-800 font-bold';
+                    if (order.status === 'FULFILLED') statusColor = 'bg-green-100 text-green-800 font-bold';
+                    if (order.status === 'BACKORDERED') statusColor = 'bg-red-100 text-red-800';
+                    if (order.status === 'PENDING') statusColor = 'bg-yellow-100 text-yellow-800';
+
+                    let actionButtons = '';
+
+                    // Rule 1: Customer or Operators can cancel PENDING orders
+                    if (order.status === 'PENDING') {
+                        actionButtons += `
+                            <button onclick="cancelOrder(${order.id})" class="bg-red-500 hover:bg-red-600 text-white text-xs font-semibold px-2 py-1 rounded mr-2 transition cursor-pointer">
+                                Cancel
+                            </button>
+                        `;
+                    }
+
+                    // Rule 2: Only Operators/Admins can Fulfill ALLOCATED items
+                    if (order.status === 'ALLOCATED' && currentUserRole !== 'CUSTOMER') {
+                        actionButtons += `
+                            <button onclick="fulfillOrder(${order.id})" class="bg-green-600 hover:bg-green-700 text-white text-xs font-semibold px-2 py-1 rounded transition cursor-pointer">
+                                Fulfill
+                            </button>
+                        `;
+                    }
+
+                    // Handles fallback timestamps formatting
+                    let displayDate = order.order_date || order.created_at || new Date();
+
+                    tableBody.innerHTML += `
+                        <tr class="hover:bg-gray-50 transition">
+                            <td class="p-2 border font-semibold text-center text-sm">#${order.id}</td>
+                            <td class="p-2 border text-xs text-gray-600">${new Date(displayDate).toLocaleString()}</td>
+                            <td class="p-2 border text-sm font-medium">${linesText}</td>
+                            <td class="p-2 border text-center">
+                                <span class="px-2.5 py-1 text-xs rounded-full ${statusColor}">
+                                    ${order.status}
+                                </span>
+                            </td>
+                            <td class="p-2 border text-center">${actionButtons || '-'}</td>
+                        </tr>
+                    `;
+                });
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        // =========================================
+        // CORE TRANSACTIONS (API POST CALLS)
+        // =========================================
+        async function createOrder() {
+            const skuId = document.getElementById('order-sku').value;
+            const qty = document.getElementById('order-qty').value;
+
+            if (!skuId || qty < 1) {
+                alert("Please select a valid SKU and quantity.");
+                return;
+            }
+
+            const payload = {
+                lines: [{
+                    sku: parseInt(skuId),
+                    quantity: parseInt(qty)
+                }]
+            };
+
+            try {
+                const res = await fetch(`${BASE_URL}/orders/`, {
+                    method: 'POST',
+                    headers: getHeaders(),
+                    body: JSON.stringify(payload)
+                });
+
+                if (res.ok) {
+                    alert('Order Placed Successfully ✅');
+                    await loadDashboardData();
+                } else {
+                    const errData = await res.json();
+                    alert('Failed to place order: ' + JSON.stringify(errData));
+                }
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        async function runAllocation() {
+            if (currentUserRole === 'CUSTOMER') {
+                alert('Access Denied ❌');
+                return;
+            }
+
+            try {
+                const res = await fetch(`${BASE_URL}/allocation/run/`, {
+                    method: 'POST',
+                    headers: getHeaders()
+                });
+
+                const data = await res.json();
+
+                if (res.ok) {
+                    // DRF summary response message parsing mapping
+                    const summary = data.summary || { allocated: 0, backordered: 0 };
+                    alert(`🚀 Allocation Process Completed!\n\nAllocated: ${summary.allocated}\nBackordered: ${summary.backordered}`);
+                    await loadDashboardData();
+                } else {
+                    alert('Allocation execution failed.');
+                }
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        async function fulfillOrder(id) {
+            try {
+                const res = await fetch(`${BASE_URL}/orders/${id}/fulfill/`, {
+                    method: 'POST',
+                    headers: getHeaders()
+                });
+
+                if (res.ok) {
+                    await loadDashboardData();
+                } else {
+                    alert('Fulfill execution failed.');
+                }
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        async function cancelOrder(id) {
+            if (!confirm("Are you sure you want to cancel this order?")) return;
+            try {
+                const res = await fetch(`${BASE_URL}/orders/${id}/cancel/`, {
+                    method: 'POST',
+                    headers: getHeaders()
+                });
+
+                if (res.ok) {
+                    await loadDashboardData();
+                } else {
+                    alert('Cancellation failed.');
+                }
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        // =========================================
+        // STATE DESTRUCTION
+        // =========================================
+        function logout() {
+            accessToken = '';
+            currentUserRole = '';
+            localStorage.removeItem('accessToken');
+            showLogin();
+        }
+    </script>
+</body>
+
+</html>
